@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Weather Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<div class="app">
+    <h1>🌤️ Weather Pro</h1>
+
+    <div class="search-box">
+        <input type="text" id="city" placeholder="Ingresa una ciudad...">
+        <button onclick="getWeather()">Buscar</button>
+        <button onclick="clearResult()" class="secondary">Limpiar</button>
+    </div>
+
+    <div id="result" class="card"></div>
+    <canvas id="chart" style="margin-top:30px;"></canvas>
+</div>
+
+<script>
+let chartInstance = null;
+
+async function getWeather() {
+    const city = document.getElementById("city").value;
+    const resultDiv = document.getElementById("result");
+
+    resultDiv.innerHTML = "<p class='loading'>Cargando...</p>";
+
+    try {
+        const response = await fetch("/weather", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ city })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            resultDiv.innerHTML = `<p class='error'>${data.error}</p>`;
+            return;
+        }
+
+        let html = `
+            <h2>${data.city}</h2>
+            <p class='coords'>Lat: ${data.latitude} | Lon: ${data.longitude}</p>
+            <div class='grid'>
+        `;
+
+        for (let i = 0; i < data.dates.length; i++) {
+            html += `
+                <div class='day'>
+                    <p class='date'>${data.dates[i]}</p>
+                    <p>🌡️ Max: ${data.temp_max[i]}°C</p>
+                    <p>❄️ Min: ${data.temp_min[i]}°C</p>
+                </div>
+            `;
+        }
+
+        html += `</div>`;
+        resultDiv.innerHTML = html;
+
+        renderChart(data);
+
+    } catch (error) {
+        resultDiv.innerHTML = "<p class='error'>Error de red</p>";
+    }
+}
+
+function renderChart(data) {
+    const ctx = document.getElementById('chart').getContext('2d');
+
+    if (chartInstance) {
+        chartInstance.destroy();
+    }
+
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.dates,
+            datasets: [
+                {
+                    label: 'Temp Máxima (°C)',
+                    data: data.temp_max,
+                    borderWidth: 2,
+                    tension: 0.3
+                },
+                {
+                    label: 'Temp Mínima (°C)',
+                    data: data.temp_min,
+                    borderWidth: 2,
+                    tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: { color: 'white' }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: 'white' }
+                },
+                y: {
+                    ticks: { color: 'white' }
+                }
+            }
+        }
+    });
+}
+
+function clearResult() {
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("city").value = "";
+    if (chartInstance) {
+        chartInstance.destroy();
+    }
+}
+</script>
+
+</body>
+</html>
